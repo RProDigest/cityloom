@@ -18,4 +18,13 @@
   `write_heterodata()`.
 * Conversions: `igraph::as.igraph()`, `loom_from_igraph()`,
   `tidygraph::as_tbl_graph()`, `as_nb()`; `loom_utm()` projection helper.
+* Network analysis: `loom_centrality()` (degree, strength, betweenness,
+  closeness, harmonic, eigenvector, PageRank; global or within a cost
+  radius) and `loom_accessibility()` (cumulative, exponential, Gaussian or
+  power decay; Euclidean, Manhattan or street-network costs).
+* `isochrone()` takes several thresholds at once, fills holes and can
+  return non-overlapping bands.
+* Python round trip: `read_npy()` and `loom_attach()` bring predictions and
+  embeddings saved from PyTorch back onto node layers.
+* GTFS: `gtfs_od_pairs()` (trip-level stop-to-stop hops) and `write_gtfs()`.
 * `loomtown` synthetic example data and GTFS feed.

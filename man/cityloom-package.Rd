@@ -33,6 +33,7 @@ Main families:
 \seealso{
 Useful links:
 \itemize{
+  \item \url{https://rprodigest.github.io/cityloom/}
   \item \url{https://github.com/RProDigest/cityloom}
   \item Report bugs at \url{https://github.com/RProDigest/cityloom/issues}
 }

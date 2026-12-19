@@ -1,0 +1,8 @@
+bibentry(
+  bibtype = "Manual",
+  title = "{cityloom}: Weave Urban Data into Heterogeneous Spatial Graphs",
+  author = person("Mubanga", "Nsofu"),
+  year = "2026",
+  note = paste("R package version", meta$Version),
+  url = "https://github.com/RProDigest/cityloom"
+)

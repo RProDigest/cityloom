@@ -96,6 +96,32 @@ peak <- graph_gtfs(feed, date = "2026-03-02", start = "07:00:00",
 head(sf::st_drop_geometry(loom_edges(peak)))
 ```
 
+## Centrality and accessibility
+
+`loom_centrality()` scores every node, globally or within a cost radius
+(local centrality in the sense of multiple centrality assessment), and
+`loom_accessibility()` counts or gravity-weights the opportunities each
+origin can reach.
+
+```{r analysis}
+net <- loom_centrality(streets_to_graph(loomtown$streets),
+                       c("betweenness", "closeness"), radius = 300)
+summary(loom_nodes(net)$betweenness_r300)
+
+bld <- loom_accessibility(loomtown$buildings, loomtown$pois, threshold = 400,
+                          metric = "network", network = loomtown$streets)
+summary(bld$access)
+```
+
+Isochrones accept several thresholds at once and can return nested rings:
+
+```{r rings}
+ctr <- sf::st_centroid(sf::st_union(loomtown$streets))
+rings <- isochrone(loomtown$streets, ctr, threshold = c(200, 400, 600),
+                   method = "buffer", bands = TRUE)
+rings[, c("threshold", "area")]
+```
+
 ## Weaving layers together
 
 Layers built separately can be woven into one heterogeneous graph and tied

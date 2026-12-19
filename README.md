@@ -12,6 +12,9 @@ layers together, compose metapaths and export to 'igraph', 'tidygraph',
 ## Installation
 
 ```r
+# from CRAN, once released
+# install.packages("cityloom")
+
 # development version from GitHub
 # remotes::install_github("RProDigest/cityloom")
 ```
@@ -58,27 +61,37 @@ write_heterodata(g, "loomtown_pyg")
 | Urban form | `tessellate()`, `street_enclosures()`, `graph_morphology()` |
 | Streets | `streets_to_graph()`, `graph_dual()` (deflection angles), `network_distance_matrix()`, `graph_filter_distance()`, `isochrone()` |
 | Flows | `graph_od()` (edge list or matrix, thresholds, net flows) |
-| Transit | `read_gtfs()`, `graph_gtfs()` (travel time, trips, headway, routes per link, by day and time window) |
+| Transit | `read_gtfs()`, `graph_gtfs()` (travel time, trips, headway, routes per link, by day and time window), `gtfs_od_pairs()`, `write_gtfs()` |
+| Network analysis | `loom_centrality()` (degree, strength, betweenness, closeness, harmonic, eigenvector, PageRank; global or within a radius), `loom_accessibility()` (cumulative or gravity decay) |
 | Metapaths | `add_metapath()` (exact walk counts and mean costs), `add_metapath_by_cost()` |
-| Machine learning | `loom_featurise()`, `loom_split()`, `loom_tensors()`, `write_heterodata()` |
+| Machine learning | `loom_featurise()`, `loom_split()`, `loom_tensors()`, `write_heterodata()`, `read_npy()`, `loom_attach()` |
 | Interoperability | `igraph::as.igraph()`, `loom_from_igraph()`, `tidygraph::as_tbl_graph()`, `as_nb()`, `loom_utm()` |
 
 ## Compared with city2graph
 
 [city2graph](https://city2graph.net) is a Python package for the same job.
-'cityloom' covers its graph builders and adds:
+'cityloom' covers its graph builders and goes further in several places:
 
-* the beta-skeleton family between Gabriel and relative neighbourhood graphs;
-* rook contiguity with shared boundary lengths and a minimum-contact filter;
-* angular dual street graphs (deflection angle per turn);
-* metapaths that report exact walk counts and the mean cost of the walks;
-* geometric node features and spatially blocked train/validation/test splits;
-* 'spdep' neighbour lists for spatial statistics, and 'tidygraph' output;
-* PyTorch Geometric export through plain NumPy files, with no Python needed
-  on the R side.
+| | city2graph (Python) | cityloom (R) |
+|---|---|---|
+| Proximity graphs | kNN, Delaunay, Gabriel, RNG, EMST, fixed radius, Waxman | the same, plus the full beta-skeleton family and mutual kNN |
+| Distance metrics | Euclidean, Manhattan, network | Euclidean, Manhattan, network, for every builder |
+| Polygon contiguity | queen, rook | queen, rook, with shared boundary length and a minimum-contact filter |
+| Street graphs | primal; dual | primal; angular dual with the deflection angle of every turn |
+| Morphological graph | tessellation + streets | tessellation + streets, enclosed tessellation |
+| Metapaths | by hops or weight | by hops (exact walk counts and mean cost) or by cost |
+| Centrality | through NetworkX or rustworkx | built in, global or radius-limited (local) |
+| Accessibility | isochrones | isochrones with several thresholds and nested bands, plus cumulative and gravity accessibility scores |
+| GTFS | summary graph, trip OD pairs, export | summary graph, trip OD pairs, export, `frequencies.txt` expansion; base R only, no DuckDB |
+| Graph ML | in-memory PyG `Data`/`HeteroData` | geometric features, spatially blocked splits, NumPy export that loads as `HeteroData`, predictions read back with `read_npy()` |
+| Spatial statistics | n/a | 'spdep' neighbour lists |
+| Graph libraries | NetworkX, rustworkx | 'igraph', 'tidygraph' |
+| Required dependencies | GeoPandas, NetworkX, rustworkx | 'sf', 'igraph', 'Matrix' |
 
-Data download helpers (Overture Maps, OpenStreetMap transit) are left to
-existing R packages such as 'osmdata' and 'osmextract';
+Where city2graph is ahead: it downloads data itself (Overture Maps,
+OpenStreetMap transit routes as a synthetic GTFS feed, GBFS shared mobility),
+and it hands tensors straight to PyTorch in the same Python session. In R,
+download data with packages such as 'osmdata' or 'osmextract';
 their `sf` output plugs straight into 'cityloom'.
 
 ## Licence

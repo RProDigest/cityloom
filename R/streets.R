@@ -227,48 +227,97 @@ graph_filter_distance <- function(x, center, threshold, weight = "weight",
   loom_subset(x, keep)
 }
 
-#' Isochrone: the area reachable within a cost
+#' Isochrones: the areas reachable within one or more costs
 #'
-#' Computes the street network reachable from `center` within `threshold`
-#' and wraps it in a polygon.
+#' Computes the street network reachable from `center` within each
+#' `threshold` and wraps it in a polygon. Shortest paths are computed once,
+#' so many thresholds cost little more than one.
 #'
 #' @param streets Street segments, or a `loom` built by [streets_to_graph()].
 #' @param center An `sf` or `sfc` point.
-#' @param threshold Maximum cost (metres when `weight` is segment length).
+#' @param threshold One or more maximum costs (metres when `weight` is
+#'   segment length).
 #' @param method `"concave"` (concave hull), `"convex"` (convex hull) or
 #'   `"buffer"` (buffer around the reachable streets).
 #' @param ratio Concave hull ratio (0 to 1, smaller is tighter), passed to
 #'   [sf::st_concave_hull()].
 #' @param buffer Buffer width for `method = "buffer"`.
 #' @param weight Edge column used as cost.
-#' @return An `sf` data frame with one polygon and the `threshold`.
+#' @param fill_holes Remove interior holes (unreached blocks inside the
+#'   catchment), so that bands nest cleanly.
+#' @param bands If `TRUE`, return non-overlapping rings (each threshold
+#'   minus the next smaller one), ready for choropleth maps.
+#' @return An `sf` data frame with one polygon per threshold, ordered from
+#'   the largest threshold to the smallest, with `threshold`, `method` and
+#'   `area`.
 #' @export
 #' @examples
 #' ctr <- sf::st_centroid(sf::st_union(loomtown$streets))
 #' iso <- isochrone(loomtown$streets, ctr, threshold = 500)
 #' sf::st_area(iso)
+#' rings <- isochrone(loomtown$streets, ctr, threshold = c(200, 400, 600),
+#'                    method = "buffer", bands = TRUE)
+#' rings[, c("threshold", "area")]
 isochrone <- function(streets, center, threshold,
                       method = c("concave", "convex", "buffer"),
-                      ratio = 0.3, buffer = 25, weight = "weight") {
+                      ratio = 0.3, buffer = 25, weight = "weight",
+                      fill_holes = TRUE, bands = FALSE) {
   method <- match.arg(method)
-  sub <- graph_filter_distance(streets, center, threshold, weight = weight)
-  e <- sub$edges[[1]]
-  n <- sub$nodes[[1]]
-  if (nrow(n) == 0L) stop("Nothing is reachable from `center`.", call. = FALSE)
-  crs <- sf::st_crs(n)
-  geom <- if (inherits(e, "sf") && nrow(e) > 0L) {
-    sf::st_union(c(sf::st_geometry(e), sf::st_geometry(n)))
-  } else {
-    sf::st_union(sf::st_geometry(n))
+  if (!is.numeric(threshold) || !length(threshold) || any(threshold <= 0)) {
+    stop("`threshold` must be positive numbers.", call. = FALSE)
   }
-  poly <- switch(method,
-    concave = sf::st_concave_hull(geom, ratio = ratio),
-    convex = sf::st_convex_hull(geom),
-    buffer = sf::st_union(sf::st_buffer(geom, buffer)))
-  if (method != "buffer" && !inherits(poly, "sfc_POLYGON") &&
-      !inherits(poly, "sfc_MULTIPOLYGON")) {
-    poly <- sf::st_buffer(poly, buffer)
+  threshold <- sort(unique(threshold), decreasing = TRUE)
+  full <- graph_filter_distance(streets, center, max(threshold),
+                                weight = weight)
+  if (nrow(full$nodes[[1]]) == 0L) {
+    stop("Nothing is reachable from `center`.", call. = FALSE)
+  }
+  crs <- sf::st_crs(full$nodes[[1]])
+  polys <- lapply(threshold, function(th) {
+    n <- full$nodes[[1]]
+    keep <- n$node_id[n$cost <= th]
+    if (!length(keep)) return(sf::st_polygon())
+    sub <- loom_subset(full, stats::setNames(list(keep), names(full$nodes)[1]))
+    e <- sub$edges[[1]]
+    n <- sub$nodes[[1]]
+    geom <- if (inherits(e, "sf") && nrow(e) > 0L) {
+      sf::st_union(c(sf::st_geometry(e), sf::st_geometry(n)))
+    } else {
+      sf::st_union(sf::st_geometry(n))
+    }
+    poly <- switch(method,
+      concave = sf::st_concave_hull(geom, ratio = ratio),
+      convex = sf::st_convex_hull(geom),
+      buffer = sf::st_union(sf::st_buffer(geom, buffer)))
+    if (method != "buffer" && !inherits(poly, "sfc_POLYGON") &&
+        !inherits(poly, "sfc_MULTIPOLYGON")) {
+      poly <- sf::st_buffer(poly, buffer)
+    }
+    if (fill_holes) poly <- .fill_holes(poly)
+    poly[[1]]
+  })
+  geom <- sf::st_sfc(polys, crs = crs)
+  if (bands && length(geom) > 1L) {
+    for (k in seq_len(length(geom) - 1L)) {
+      d <- sf::st_difference(geom[k], geom[k + 1L])
+      if (length(d)) geom[k] <- d
+    }
   }
   sf::st_sf(threshold = threshold, method = method,
-            geometry = sf::st_sfc(poly[[1]], crs = crs))
+            area = as.numeric(sf::st_area(geom)), geometry = geom)
+}
+
+# Drop the interior rings of polygons and multipolygons.
+.fill_holes <- function(g) {
+  crs <- sf::st_crs(g)
+  out <- lapply(g, function(p) {
+    if (inherits(p, "POLYGON")) {
+      sf::st_polygon(unclass(p)[1])
+    } else if (inherits(p, "MULTIPOLYGON")) {
+      sf::st_multipolygon(lapply(unclass(p), function(q) q[1]))
+    } else {
+      p
+    }
+  })
+  sf::st_sfc(out, crs = crs)
 }

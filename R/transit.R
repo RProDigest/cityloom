@@ -103,48 +103,9 @@ read_gtfs <- function(path, files = c("agency", "stops", "routes", "trips",
 graph_gtfs <- function(feed, date = NULL, start = "00:00:00",
                        end = "48:00:00", crs = NULL) {
   if (is.character(feed)) feed <- read_gtfs(feed)
-  trips <- feed$trips
-  if (!is.null(date)) {
-    svc <- .active_services(feed, date)
-    trips <- trips[trips$service_id %in% svc, ]
-  }
-  st <- feed$stop_times
-  st <- st[st$trip_id %in% trips$trip_id, ]
-  st$seq <- as.integer(st$stop_sequence)
-  st <- st[order(st$trip_id, st$seq), ]
-  st$arr <- .gtfs_seconds(st$arrival_time)
-  st$dep <- .gtfs_seconds(st$departure_time)
-  st$dep[is.na(st$dep)] <- st$arr[is.na(st$dep)]
-  st$arr[is.na(st$arr)] <- st$dep[is.na(st$arr)]
-  n <- nrow(st)
-  stops <- feed$stops
-  if ("location_type" %in% names(stops)) {
-    stops <- stops[stops$location_type %in% c("", "0"), ]
-  }
-  sf_stops <- sf::st_as_sf(
-    data.frame(node_id = stops$stop_id,
-               stop_name = if ("stop_name" %in% names(stops)) stops$stop_name
-                           else NA_character_,
-               lon = as.numeric(stops$stop_lon), lat = as.numeric(stops$stop_lat),
-               stringsAsFactors = FALSE),
-    coords = c("lon", "lat"), crs = 4326)
-  if (!is.null(crs)) sf_stops <- sf::st_transform(sf_stops, crs)
-  t0 <- .gtfs_seconds(start)
-  t1 <- .gtfs_seconds(end)
-  if (n < 2L) {
-    links <- data.frame(from = character(), to = character(),
-                        trip_id = character(), tt = numeric(), dep = numeric(),
-                        base_trip = character())
-  } else {
-    same <- st$trip_id[-1] == st$trip_id[-n]
-    links <- data.frame(from = st$stop_id[-n][same], to = st$stop_id[-1][same],
-                        trip_id = st$trip_id[-n][same],
-                        tt = (st$arr[-1] - st$dep[-n])[same],
-                        dep = st$dep[-n][same], stringsAsFactors = FALSE)
-    links$base_trip <- links$trip_id
-    links <- .expand_frequencies(links, st, feed$frequencies)
-    links <- links[links$dep >= t0 & links$dep < t1, ]
-  }
+  L <- .gtfs_links(feed, date, start, end)
+  links <- L$links; trips <- L$trips; t0 <- L$t0; t1 <- L$t1
+  sf_stops <- .gtfs_stops_sf(feed, crs)
   route_of <- trips$route_id[match(links$base_trip, trips$trip_id)]
   key <- paste(links$from, links$to, sep = "\r")
   window_h <- (t1 - t0) / 3600
@@ -207,4 +168,146 @@ graph_gtfs <- function(feed, date = NULL, start = "00:00:00",
     }))
   })
   rbind(keep, do.call(rbind, extra))
+}
+
+# Stops as an sf layer (platforms and stops only).
+.gtfs_stops_sf <- function(feed, crs = NULL) {
+  stops <- feed$stops
+  if ("location_type" %in% names(stops)) {
+    stops <- stops[stops$location_type %in% c("", "0"), ]
+  }
+  out <- sf::st_as_sf(
+    data.frame(node_id = stops$stop_id,
+               stop_name = if ("stop_name" %in% names(stops)) stops$stop_name
+                           else NA_character_,
+               lon = as.numeric(stops$stop_lon), lat = as.numeric(stops$stop_lat),
+               stringsAsFactors = FALSE),
+    coords = c("lon", "lat"), crs = 4326)
+  if (!is.null(crs)) out <- sf::st_transform(out, crs)
+  out
+}
+
+# Consecutive stop pairs of every scheduled trip within a day and window.
+.gtfs_links <- function(feed, date, start, end) {
+  trips <- feed$trips
+  if (!is.null(date)) {
+    svc <- .active_services(feed, date)
+    trips <- trips[trips$service_id %in% svc, ]
+  }
+  st <- feed$stop_times
+  st <- st[st$trip_id %in% trips$trip_id, ]
+  st$seq <- as.integer(st$stop_sequence)
+  st <- st[order(st$trip_id, st$seq), ]
+  st$arr <- .gtfs_seconds(st$arrival_time)
+  st$dep <- .gtfs_seconds(st$departure_time)
+  st$dep[is.na(st$dep)] <- st$arr[is.na(st$dep)]
+  st$arr[is.na(st$arr)] <- st$dep[is.na(st$arr)]
+  n <- nrow(st)
+  t0 <- .gtfs_seconds(start)
+  t1 <- .gtfs_seconds(end)
+  if (n < 2L) {
+    links <- data.frame(from = character(), to = character(),
+                        trip_id = character(), tt = numeric(), dep = numeric(),
+                        base_trip = character())
+  } else {
+    same <- st$trip_id[-1] == st$trip_id[-n]
+    links <- data.frame(from = st$stop_id[-n][same], to = st$stop_id[-1][same],
+                        trip_id = st$trip_id[-n][same],
+                        tt = (st$arr[-1] - st$dep[-n])[same],
+                        dep = st$dep[-n][same], stringsAsFactors = FALSE)
+    links$base_trip <- links$trip_id
+    links <- .expand_frequencies(links, st, feed$frequencies)
+    links <- links[links$dep >= t0 & links$dep < t1, ]
+  }
+  list(links = links, trips = trips, t0 = t0, t1 = t1)
+}
+
+.hms <- function(s) {
+  s <- round(s)
+  sprintf("%02d:%02d:%02d", s %/% 3600, (s %% 3600) %/% 60, s %% 60)
+}
+
+#' Trip-level origin-destination pairs from GTFS
+#'
+#' Lists every scheduled hop between consecutive stops: one row per trip
+#' and stop pair, with departure and arrival times, in-vehicle time and the
+#' route. Frequency-based trips are expanded. This is the disaggregated
+#' table behind [graph_gtfs()], useful for timetable analysis, time-expanded
+#' graphs or custom aggregations.
+#'
+#' @inheritParams graph_gtfs
+#' @param geometry Return an `sf` table with a straight line per hop.
+#' @return A data frame (or `sf`) with `from`, `to`, `trip_id`, `route_id`,
+#'   `departure`, `arrival` (`"HH:MM:SS"`), `departure_s` (seconds after
+#'   midnight) and `travel_time` (seconds).
+#' @export
+#' @examples
+#' feed <- read_gtfs(system.file("extdata", "loomtown_gtfs.zip",
+#'                               package = "cityloom"))
+#' od <- gtfs_od_pairs(feed, date = "2026-03-02", start = "07:00:00",
+#'                     end = "08:00:00", geometry = FALSE)
+#' head(od)
+gtfs_od_pairs <- function(feed, date = NULL, start = "00:00:00",
+                          end = "48:00:00", crs = NULL, geometry = TRUE) {
+  if (is.character(feed)) feed <- read_gtfs(feed)
+  L <- .gtfs_links(feed, date, start, end)
+  k <- L$links
+  out <- data.frame(from = k$from, to = k$to, trip_id = k$trip_id,
+                    route_id = L$trips$route_id[match(k$base_trip,
+                                                      L$trips$trip_id)],
+                    departure = .hms(k$dep), arrival = .hms(k$dep + k$tt),
+                    departure_s = k$dep, travel_time = k$tt,
+                    stringsAsFactors = FALSE)
+  out <- out[order(out$departure_s, out$trip_id), ]
+  rownames(out) <- NULL
+  if (!geometry) return(out)
+  s <- .gtfs_stops_sf(feed, crs)
+  out <- out[out$from %in% s$node_id & out$to %in% s$node_id, ]
+  sf::st_sf(out, geometry = .segments(
+    sf::st_geometry(s)[match(out$from, s$node_id)],
+    sf::st_geometry(s)[match(out$to, s$node_id)], sf::st_crs(s)))
+}
+
+#' Write a GTFS feed
+#'
+#' Writes the tables of a feed (as returned by [read_gtfs()], possibly
+#' filtered or edited) as GTFS text files, into a folder or a `.zip` file.
+#'
+#' @param feed A named list of data frames, such as a `loom_gtfs`.
+#' @param path Output folder, or a path ending in `.zip`. Writing a zip
+#'   needs a zip program (see [utils::zip()]).
+#' @return `path`, invisibly.
+#' @export
+#' @examples
+#' feed <- read_gtfs(system.file("extdata", "loomtown_gtfs.zip",
+#'                               package = "cityloom"))
+#' out <- write_gtfs(feed, file.path(tempdir(), "loomtown_copy"))
+#' list.files(out)
+#' identical(read_gtfs(out)$stops, feed$stops)
+write_gtfs <- function(feed, path) {
+  if (!is.list(feed) || is.null(names(feed)) ||
+      !all(c("stops", "trips", "stop_times") %in% names(feed))) {
+    stop("`feed` must be a named list with stops, trips and stop_times.",
+         call. = FALSE)
+  }
+  to_zip <- grepl("\\.zip$", path, ignore.case = TRUE)
+  dir <- if (to_zip) tempfile("gtfs_out_") else path
+  dir.create(dir, showWarnings = FALSE, recursive = TRUE)
+  for (nm in names(feed)) {
+    utils::write.csv(feed[[nm]], file.path(dir, paste0(nm, ".txt")),
+                     row.names = FALSE, na = "", fileEncoding = "UTF-8")
+  }
+  if (to_zip) {
+    on.exit(unlink(dir, recursive = TRUE), add = TRUE)
+    files <- list.files(dir)
+    target <- normalizePath(path, mustWork = FALSE)
+    old <- setwd(dir)
+    on.exit(setwd(old), add = TRUE)
+    status <- utils::zip(target, files, flags = "-q")
+    if (!identical(as.integer(status), 0L)) {
+      stop("Could not write the zip file; write to a folder instead.",
+           call. = FALSE)
+    }
+  }
+  invisible(path)
 }

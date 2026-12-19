@@ -14,19 +14,22 @@ Description: Turns urban spatial data into graphs ready for network
     and angular dual graphs; origin-destination flow graphs; and
     stop-to-stop travel summary graphs from 'GTFS' feeds. Layers are kept
     as typed nodes and relations in one heterogeneous graph object with
-    metapath composition, distance and cost filters, isochrones,
-    geometric feature engineering and spatially blocked train, validation
-    and test splits. Graphs convert to 'igraph', 'tidygraph' and 'spdep'
+    metapath composition, distance and cost filters, multi-threshold
+    isochrones, global and radius-limited (local) centrality, cumulative
+    and gravity accessibility, geometric feature engineering and spatially
+    blocked train, validation and test splits. Graphs convert to 'igraph', 'tidygraph' and 'spdep'
     neighbour lists and export to 'NumPy' files that load directly as
-    'PyTorch Geometric' 'HeteroData'. Morphological tessellation follows
+    'PyTorch Geometric' 'HeteroData'; model outputs saved as 'NumPy' files
+    read back onto the map. Morphological tessellation follows
     Fleischmann et al. (2020) <doi:10.1016/j.compenvurbsys.2019.101441>;
     the beta-skeleton follows Kirkpatrick and Radke (1985)
-    <doi:10.1016/B978-0-444-87806-9.50013-X>.
+    <doi:10.1016/B978-0-444-87806-9.50013-X>; local centrality follows
+    Porta, Crucitti and Latora (2006) <doi:10.1068/b32045>.
 License: MIT + file LICENSE
 Encoding: UTF-8
 Language: en-GB
 Depends: R (>= 4.1.0)
-URL: https://github.com/RProDigest/cityloom
+URL: https://rprodigest.github.io/cityloom/, https://github.com/RProDigest/cityloom
 BugReports: https://github.com/RProDigest/cityloom/issues
 Imports:
     graphics,
@@ -48,3 +51,4 @@ VignetteBuilder: knitr
 Config/testthat/edition: 3
 LazyData: true
 RoxygenNote: 7.3.1
+Config/Needs/website: pkgdown

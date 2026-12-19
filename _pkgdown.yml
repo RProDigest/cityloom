@@ -1,0 +1,98 @@
+url: https://rprodigest.github.io/cityloom/
+
+template:
+  bootstrap: 5
+  bootswatch: flatly
+  bslib:
+    primary: "#1B4D6B"
+
+home:
+  title: "cityloom: weave urban data into heterogeneous spatial graphs"
+  sidebar:
+    structure: [links, license, citation, authors, dev]
+
+authors:
+  Mubanga Nsofu:
+    href: https://github.com/RProDigest
+
+navbar:
+  structure:
+    left: [intro, reference, articles, news]
+    right: [search, github]
+
+articles:
+- title: Guides
+  navbar: ~
+  contents:
+  - cityloom
+  - graph-learning
+
+reference:
+- title: The loom object
+  desc: A heterogeneous spatial graph and its accessors.
+  contents:
+  - loom
+  - is_loom
+  - loom_access
+  - weave
+  - loom_subset
+  - loom_rename
+  - clip_loom
+  - largest_component
+  - plot.loom
+- title: Proximity graphs
+  contents:
+  - proximity
+- title: Polygons and layers
+  contents:
+  - graph_contiguity
+  - graph_containment
+  - bridge_layers
+- title: Urban form
+  contents:
+  - tessellate
+  - street_enclosures
+  - graph_morphology
+- title: Streets and isochrones
+  contents:
+  - streets_to_graph
+  - graph_dual
+  - network_distance_matrix
+  - graph_filter_distance
+  - isochrone
+- title: Network analysis
+  contents:
+  - loom_centrality
+  - loom_accessibility
+- title: Flows and transit
+  contents:
+  - graph_od
+  - read_gtfs
+  - write_gtfs
+  - graph_gtfs
+  - gtfs_od_pairs
+- title: Metapaths
+  contents:
+  - add_metapath
+  - add_metapath_by_cost
+- title: Graph machine learning
+  contents:
+  - loom_featurise
+  - loom_split
+  - loom_tensors
+  - write_heterodata
+  - read_npy
+  - loom_attach
+- title: Interoperability
+  contents:
+  - as.igraph.loom
+  - loom_from_igraph
+  - as_tbl_graph.loom
+  - as_nb
+  - loom_utm
+- title: Data
+  contents:
+  - loomtown
+- title: Package
+  contents:
+  - cityloom-package

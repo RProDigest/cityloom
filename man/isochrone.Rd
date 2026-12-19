@@ -2,7 +2,7 @@
 % Please edit documentation in R/streets.R
 \name{isochrone}
 \alias{isochrone}
-\title{Isochrone: the area reachable within a cost}
+\title{Isochrones: the areas reachable within one or more costs}
 \usage{
 isochrone(
   streets,
@@ -11,7 +11,9 @@ isochrone(
   method = c("concave", "convex", "buffer"),
   ratio = 0.3,
   buffer = 25,
-  weight = "weight"
+  weight = "weight",
+  fill_holes = TRUE,
+  bands = FALSE
 )
 }
 \arguments{
@@ -19,7 +21,8 @@ isochrone(
 
 \item{center}{An `sf` or `sfc` point.}
 
-\item{threshold}{Maximum cost (metres when `weight` is segment length).}
+\item{threshold}{One or more maximum costs (metres when `weight` is
+segment length).}
 
 \item{method}{`"concave"` (concave hull), `"convex"` (convex hull) or
 `"buffer"` (buffer around the reachable streets).}
@@ -30,16 +33,28 @@ isochrone(
 \item{buffer}{Buffer width for `method = "buffer"`.}
 
 \item{weight}{Edge column used as cost.}
+
+\item{fill_holes}{Remove interior holes (unreached blocks inside the
+catchment), so that bands nest cleanly.}
+
+\item{bands}{If `TRUE`, return non-overlapping rings (each threshold
+minus the next smaller one), ready for choropleth maps.}
 }
 \value{
-An `sf` data frame with one polygon and the `threshold`.
+An `sf` data frame with one polygon per threshold, ordered from
+  the largest threshold to the smallest, with `threshold`, `method` and
+  `area`.
 }
 \description{
-Computes the street network reachable from `center` within `threshold`
-and wraps it in a polygon.
+Computes the street network reachable from `center` within each
+`threshold` and wraps it in a polygon. Shortest paths are computed once,
+so many thresholds cost little more than one.
 }
 \examples{
 ctr <- sf::st_centroid(sf::st_union(loomtown$streets))
 iso <- isochrone(loomtown$streets, ctr, threshold = 500)
 sf::st_area(iso)
+rings <- isochrone(loomtown$streets, ctr, threshold = c(200, 400, 600),
+                   method = "buffer", bands = TRUE)
+rings[, c("threshold", "area")]
 }

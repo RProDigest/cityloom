@@ -287,8 +287,9 @@ graph_radius <- function(x, radius, metric = c("euclidean", "manhattan", "networ
     hit <- which(dm <= radius & upper.tri(dm), arr.ind = TRUE)
     i <- hit[, 1]; j <- hit[, 2]; w <- dm[hit]
   } else {
-    buf <- if (metric == "manhattan") radius else radius
-    sp <- sf::st_is_within_distance(pts, pts, dist = buf)
+    # city-block distance is never shorter than straight-line distance, so
+    # a Euclidean search with the same radius finds every candidate
+    sp <- sf::st_is_within_distance(pts, pts, dist = radius)
     i <- rep(seq_along(sp), lengths(sp))
     j <- unlist(sp)
     keep <- i < j
