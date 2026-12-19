@@ -1,0 +1,96 @@
+---
+title: "Urban graphs for machine learning"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Urban graphs for machine learning}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+Graph neural networks need typed nodes with features, typed edges, and an
+honest way to hold data out. 'cityloom' covers each step in R and writes the
+result in a form PyTorch Geometric reads directly.
+
+```{r setup}
+library(cityloom)
+```
+
+## 1. Build a heterogeneous graph
+
+```{r build}
+g <- graph_morphology(loomtown$buildings, loomtown$streets)
+g <- weave(g, poi = loomtown$pois)
+g <- bridge_layers(g, k = 1, source_types = "poi", target_types = "movement")
+loom_relations(g)
+```
+
+## 2. Compose metapaths
+
+A metapath turns a chain of relations into a direct relation. Here, two
+points of interest are linked when they sit on the same or adjacent street
+segments. Each new edge records how many walks connect the pair and the
+mean length of those walks.
+
+```{r metapath}
+g <- add_metapath(
+  g,
+  list(c("poi", "is_nearby", "movement"),
+       c("movement", "connects", "movement"),
+       c("movement", "is_nearby", "poi")),
+  name = "street_link", edge_attr = "weight"
+)
+head(sf::st_drop_geometry(loom_edges(g, "street_link")))
+```
+
+Relations defined by cost, such as "reachable within 300 m", come from
+`add_metapath_by_cost()`.
+
+## 3. Add node features
+
+```{r features}
+g <- loom_featurise(g)
+names(sf::st_drop_geometry(loom_nodes(g, "place")))
+```
+
+## 4. Split by space, not at random
+
+Neighbouring cells are alike, so a random split leaks information between
+training and test data. `loom_split()` assigns whole spatial blocks instead.
+
+```{r split}
+g <- loom_split(g, type = "place", prop = c(0.7, 0.15, 0.15), seed = 1)
+table(loom_nodes(g, "place")$split)
+```
+
+## 5. Export
+
+`loom_tensors()` gives feature matrices and zero-based edge indices in
+PyTorch Geometric layout. `write_heterodata()` writes them as NumPy files
+with a small loader script.
+
+```{r export}
+tt <- loom_tensors(g)
+tt
+out <- write_heterodata(tt, file.path(tempdir(), "loomtown_pyg"))
+list.files(out)
+```
+
+In Python:
+
+```python
+from load_heterodata import load_heterodata
+data = load_heterodata("loomtown_pyg")   # a torch_geometric HeteroData
+```
+
+## How this compares with city2graph
+
+'cityloom' covers the graph builders of the Python package 'city2graph'
+(proximity, contiguity, morphology, OD flows, GTFS travel summaries,
+metapaths, conversions) and adds the beta-skeleton family, rook contiguity
+with shared boundary lengths, angular dual graphs, metapath walk counts and
+mean costs, geometric features, spatially blocked splits and 'spdep'
+neighbour lists, without needing Python on the R side.

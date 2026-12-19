@@ -1,0 +1,90 @@
+test_that("igraph round trip keeps nodes, edges and geometry", {
+  g0 <- graph_morphology(loomtown$buildings[1:50, ], loomtown$streets)
+  ig <- igraph::as.igraph(g0)
+  expect_equal(igraph::vcount(ig), sum(vapply(g0$nodes, nrow, integer(1))))
+  expect_equal(igraph::ecount(ig), sum(vapply(g0$edges, nrow, integer(1))))
+  expect_false(igraph::is_bipartite(ig))
+  g1 <- loom_from_igraph(ig, crs = sf::st_crs(g0$nodes[[1]]))
+  expect_setequal(loom_types(g1), loom_types(g0))
+  expect_equal(nrow(loom_relations(g1)), 3L)
+  expect_equal(sf::st_area(g1$nodes$place)[order(g1$nodes$place$node_id)],
+               sf::st_area(g0$nodes$place)[order(g0$nodes$place$node_id)])
+  plain <- igraph::make_ring(4)
+  igraph::V(plain)$x <- 1:4; igraph::V(plain)$y <- 4:1
+  expect_s3_class(loom_from_igraph(plain), "loom")
+})
+
+test_that("tidygraph and spdep conversions work", {
+  skip_if_not_installed("tidygraph")
+  tg <- tidygraph::as_tbl_graph(graph_knn(loomtown$pois, k = 2))
+  expect_s3_class(tg, "tbl_graph")
+  nb <- as_nb(graph_contiguity(loomtown$zones), "touches")
+  expect_s3_class(nb, "nb")
+  expect_length(nb, 6L)
+  expect_error(as_nb(bridge_layers(list(a = loomtown$pois, b = loomtown$stops))),
+               "one type")
+  skip_if_not_installed("spdep")
+  expect_true(spdep::is.symmetric.nb(nb))
+})
+
+test_that("features, splits and tensors are well formed", {
+  g <- loom_featurise(graph_morphology(loomtown$buildings, loomtown$streets))
+  p <- loom_nodes(g, "place")
+  expect_true(all(p$compactness > 0 & p$compactness <= 1))
+  expect_true(all(p$elongation > 0 & p$elongation <= 1))
+  expect_true(all(loom_nodes(g, "movement")$straightness <= 1 + 1e-9))
+  set.seed(5); a <- runif(1); set.seed(5)
+  s <- loom_split(g, "place", seed = 1)
+  expect_equal(a, runif(1))
+  expect_setequal(unique(loom_nodes(s, "place")$split), c("train", "val", "test"))
+  s2 <- loom_split(g, "place", seed = 1)
+  expect_identical(loom_nodes(s, "place")$split, loom_nodes(s2, "place")$split)
+  tt <- loom_tensors(s)
+  expect_output(print(tt), "PyTorch")
+  for (r in tt$edge_types) {
+    p3 <- strsplit(r, "|", fixed = TRUE)[[1]]
+    ei <- tt$edge_index[[r]]
+    expect_equal(nrow(ei), 2L)
+    expect_true(all(ei[1, ] >= 0 & ei[1, ] < nrow(tt$x[[p3[1]]])))
+    expect_true(all(ei[2, ] >= 0 & ei[2, ] < nrow(tt$x[[p3[3]]])))
+    expect_equal(nrow(tt$edge_attr[[r]]), ncol(ei))
+  }
+  expect_true(all(is.finite(tt$x$place)))
+  expect_equal(unname(colMeans(tt$x$place)), rep(0, ncol(tt$x$place)), tolerance = 1e-8)
+})
+
+test_that("write_heterodata writes valid npy files", {
+  g <- loom_split(loom_featurise(graph_contiguity(loomtown$zones, type = "zone")), seed = 1)
+  out <- write_heterodata(g, file.path(tempdir(), "lt_pyg"))
+  f <- list.files(out)
+  expect_true(all(c("metadata.json", "load_heterodata.py", "x_zone.npy",
+                    "split_zone.npy") %in% f))
+  con <- file(file.path(out, "x_zone.npy"), "rb")
+  magic <- readBin(con, "raw", 6)
+  ver <- readBin(con, "raw", 2)
+  hl <- readBin(con, "integer", size = 2, endian = "little")
+  hdr <- rawToChar(readBin(con, "raw", hl))
+  vals <- readBin(con, "double", n = 1000, size = 8, endian = "little")
+  close(con)
+  expect_identical(magic[-1], charToRaw("NUMPY"))
+  expect_equal((10 + hl) %% 64, 0)
+  tt <- loom_tensors(g)
+  expect_match(hdr, sprintf("'shape': \\(%d, %d\\)", nrow(tt$x$zone), ncol(tt$x$zone)))
+  expect_equal(vals, as.vector(tt$x$zone))
+  meta <- readLines(file.path(out, "metadata.json"))
+  expect_true(any(grepl("cityloom-heterodata-1", meta)))
+})
+
+test_that("clipping, components and plotting work", {
+  g <- graph_delaunay(loomtown$buildings)
+  c1 <- clip_loom(g, loomtown$zones[1, ])
+  c2 <- clip_loom(g, loomtown$zones[1, ], keep_neighbours = TRUE)
+  expect_lt(nrow(loom_nodes(c1)), nrow(loom_nodes(c2)))
+  lc <- largest_component(graph_radius(loomtown$pois, 90))
+  expect_equal(igraph::components(igraph::as.igraph(lc, keep_geometry = FALSE))$no, 1L)
+  f <- tempfile(fileext = ".png")
+  grDevices::png(f)
+  expect_invisible(plot(graph_morphology(loomtown$buildings[1:30, ], loomtown$streets)))
+  grDevices::dev.off()
+  unlink(f)
+})

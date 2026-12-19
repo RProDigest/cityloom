@@ -1,0 +1,8 @@
+.Rproj.user
+.Rhistory
+.RData
+*.Rcheck/
+cityloom_*.tar.gz
+inst/doc
+doc
+Meta

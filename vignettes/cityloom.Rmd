@@ -1,0 +1,121 @@
+---
+title: "Getting started with cityloom"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started with cityloom}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 6,
+                      fig.height = 5, dpi = 72)
+```
+
+'cityloom' weaves the layers of a city (buildings, streets, zones, points of
+interest, transit and flows) into graphs. Every builder returns a `loom`:
+node layers stay as `sf` data frames and each relation is an edge table, so
+the same tools work whether a graph has one layer or many.
+
+This vignette uses `loomtown`, a small synthetic town that ships with the
+package, so nothing is downloaded.
+
+```{r setup}
+library(cityloom)
+names(loomtown)
+```
+
+## Proximity graphs
+
+Points, lines or polygons can be linked by proximity. Polygons and lines are
+represented by a point on their surface.
+
+```{r proximity}
+knn <- graph_knn(loomtown$pois, k = 4)
+knn
+gab <- graph_gabriel(loomtown$pois)
+rng <- graph_rng(loomtown$pois)
+c(gabriel = nrow(loom_edges(gab)), rng = nrow(loom_edges(rng)))
+```
+
+The Gabriel and relative neighbourhood graphs are the two best known members
+of the beta-skeleton family, available directly through
+`graph_beta_skeleton()`. Distances can follow the street network instead of
+a straight line:
+
+```{r network}
+net_knn <- graph_knn(loomtown$pois, k = 3, metric = "network",
+                     network = loomtown$streets)
+summary(loom_edges(net_knn)$weight)
+```
+
+## Polygons: contiguity and containment
+
+```{r polygons}
+zones <- graph_contiguity(loomtown$zones, rule = "rook", type = "zone")
+sf::st_drop_geometry(loom_edges(zones))
+contain <- graph_containment(loomtown$zones, loomtown$buildings,
+                             zone_type = "zone", feature_type = "building")
+contain
+```
+
+## Urban form: places and movement
+
+`graph_morphology()` tessellates the buildings into cells cut by the street
+blocks, then links cells to cells, street segments to street segments, and
+each cell to the segments it fronts.
+
+```{r morphology}
+morph <- graph_morphology(loomtown$buildings, loomtown$streets)
+morph
+plot(morph)
+```
+
+## Streets, isochrones and network filters
+
+```{r streets}
+centre <- sf::st_centroid(sf::st_union(loomtown$streets))
+iso <- isochrone(loomtown$streets, centre, threshold = 400)
+plot(sf::st_geometry(loomtown$streets), col = "grey60")
+plot(sf::st_geometry(iso), border = "#0072B2", lwd = 2, add = TRUE)
+dual <- graph_dual(loomtown$streets)
+table(round(loom_edges(dual)$angle))
+```
+
+## Flows and transit
+
+```{r flows}
+od <- graph_od(loomtown$od, loomtown$zones, zone_id = "zone_id",
+               weight = "trips", threshold = 30)
+sf::st_drop_geometry(loom_nodes(od))[, c("name", "outflow", "inflow")]
+
+feed <- read_gtfs(system.file("extdata", "loomtown_gtfs.zip",
+                              package = "cityloom"))
+peak <- graph_gtfs(feed, date = "2026-03-02", start = "07:00:00",
+                   end = "09:00:00", crs = 32735)
+head(sf::st_drop_geometry(loom_edges(peak)))
+```
+
+## Weaving layers together
+
+Layers built separately can be woven into one heterogeneous graph and tied
+together with proximity bridges.
+
+```{r weave}
+city <- weave(morph, peak, poi = loomtown$pois)
+city <- bridge_layers(city, k = 1, source_types = c("poi", "stop"),
+                      target_types = "movement")
+city
+```
+
+## Working with other packages
+
+```{r convert}
+ig <- igraph::as.igraph(morph)
+igraph::vcount(ig)
+nb <- as_nb(zones)
+class(nb)
+```
+
+A `loom` converts to 'tidygraph' with `tidygraph::as_tbl_graph()`, and back
+from 'igraph' with `loom_from_igraph()`.

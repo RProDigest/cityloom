@@ -1,0 +1,50 @@
+Package: cityloom
+Type: Package
+Title: Weave Urban Data into Heterogeneous Spatial Graphs
+Version: 0.1.0
+Authors@R: 
+    person("Mubanga", "Nsofu", email = "RProDigest@protonmail.com",
+           role = c("aut", "cre", "cph"))
+Description: Turns urban spatial data into graphs ready for network
+    analysis and graph machine learning. Builds proximity graphs (k-nearest
+    neighbours, Delaunay, Gabriel, relative neighbourhood, beta-skeleton,
+    minimum spanning tree, fixed radius and Waxman), polygon contiguity
+    graphs, containment graphs and cross-layer bridges; morphological
+    graphs that link tessellation cells and street segments; street primal
+    and angular dual graphs; origin-destination flow graphs; and
+    stop-to-stop travel summary graphs from 'GTFS' feeds. Layers are kept
+    as typed nodes and relations in one heterogeneous graph object with
+    metapath composition, distance and cost filters, isochrones,
+    geometric feature engineering and spatially blocked train, validation
+    and test splits. Graphs convert to 'igraph', 'tidygraph' and 'spdep'
+    neighbour lists and export to 'NumPy' files that load directly as
+    'PyTorch Geometric' 'HeteroData'. Morphological tessellation follows
+    Fleischmann et al. (2020) <doi:10.1016/j.compenvurbsys.2019.101441>;
+    the beta-skeleton follows Kirkpatrick and Radke (1985)
+    <doi:10.1016/B978-0-444-87806-9.50013-X>.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Language: en-GB
+Depends: R (>= 4.1.0)
+URL: https://github.com/RProDigest/cityloom
+BugReports: https://github.com/RProDigest/cityloom/issues
+Imports:
+    graphics,
+    grDevices,
+    igraph (>= 1.3.0),
+    Matrix,
+    methods,
+    sf (>= 1.0.10),
+    stats,
+    utils
+Suggests:
+    dbscan,
+    knitr,
+    rmarkdown,
+    spdep,
+    testthat (>= 3.0.0),
+    tidygraph
+VignetteBuilder: knitr
+Config/testthat/edition: 3
+LazyData: true
+RoxygenNote: 7.3.1
