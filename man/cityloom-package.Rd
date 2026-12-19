@@ -30,8 +30,16 @@ Main families:
 * Interoperability: [as.igraph.loom()], [loom_from_igraph()],
   [as_tbl_graph.loom()], [as_nb()].
 }
+\seealso{
+Useful links:
+\itemize{
+  \item \url{https://github.com/RProDigest/cityloom}
+  \item Report bugs at \url{https://github.com/RProDigest/cityloom/issues}
+}
+
+}
 \author{
-\strong{Maintainer}: Maintainer Placeholder \email{RProDigest@protonmail.com} [copyright holder]
+\strong{Maintainer}: Mubanga Nsofu \email{RProDigest@protonmail.com} [copyright holder]
 
 }
 \keyword{internal}

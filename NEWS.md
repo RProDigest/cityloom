@@ -11,7 +11,8 @@
 * Urban form: `tessellate()`, `street_enclosures()`, `graph_morphology()`.
 * Streets: `streets_to_graph()`, `graph_dual()` with deflection angles,
   `network_distance_matrix()`, `graph_filter_distance()`, `isochrone()`.
-* Flows and transit: `graph_od()`, `read_gtfs()`, `graph_gtfs()`.
+* Flows and transit: `graph_od()`, `read_gtfs()`, `graph_gtfs()` (with
+  `frequencies.txt` expansion, headways and routes per link).
 * Metapaths: `add_metapath()` and `add_metapath_by_cost()`.
 * Machine learning: `loom_featurise()`, `loom_split()`, `loom_tensors()`,
   `write_heterodata()`.

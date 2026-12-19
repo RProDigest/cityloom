@@ -37,18 +37,6 @@
   m
 }
 
-.with_seed <- function(seed, code) {
-  if (is.null(seed)) return(code)
-  has <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
-  if (has) old <- get(".Random.seed", envir = globalenv())
-  on.exit({
-    if (has) assign(".Random.seed", old, envir = globalenv())
-    else rm(".Random.seed", envir = globalenv())
-  })
-  set.seed(seed)
-  code
-}
-
 .pair_dist <- function(xy, i, j, metric = "euclidean") {
   dx <- xy[i, 1] - xy[j, 1]
   dy <- xy[i, 2] - xy[j, 2]

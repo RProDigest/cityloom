@@ -72,22 +72,23 @@ loom_featurise <- function(x, degree = TRUE) {
 #' Assigns the nodes of one type to `"train"`, `"val"` and `"test"` by square
 #' spatial blocks rather than at random. Neighbouring nodes then share a
 #' split, which limits the spatial leakage that makes random splits
-#' over-optimistic for urban graph models.
+#' over-optimistic for urban graph models. Blocks are ordered at random, so
+#' call [set.seed()] first for a reproducible split.
 #'
 #' @param x A `loom`.
 #' @param type Node type to split. Defaults to the first type.
 #' @param prop Proportions for train, validation and test.
 #' @param block_size Side of the square blocks in map units. Defaults to
 #'   one fifth of the layer's larger extent.
-#' @param seed Optional seed; the global random state is restored.
 #' @return The `loom` with `split` (character) and `block` (integer)
 #'   columns on that node type.
 #' @export
 #' @examples
-#' g <- loom_split(graph_knn(loomtown$buildings, k = 4), seed = 42)
+#' set.seed(42)
+#' g <- loom_split(graph_knn(loomtown$buildings, k = 4))
 #' table(loom_nodes(g)$split)
 loom_split <- function(x, type = NULL, prop = c(0.7, 0.15, 0.15),
-                       block_size = NULL, seed = NULL) {
+                       block_size = NULL) {
   stopifnot(is_loom(x), length(prop) == 3L, all(prop >= 0))
   prop <- prop / sum(prop)
   type <- if (is.null(type)) names(x$nodes)[1] else type
@@ -100,7 +101,7 @@ loom_split <- function(x, type = NULL, prop = c(0.7, 0.15, 0.15),
   by <- floor((xy[, 2] - min(xy[, 2])) / block_size)
   block <- as.integer(factor(paste(bx, by)))
   nb <- max(block)
-  ord <- .with_seed(seed, sample.int(nb))
+  ord <- sample.int(nb)
   sizes <- tabulate(block, nb)[ord]
   cum <- cumsum(sizes) / sum(sizes)
   lab <- ifelse(cum <= prop[1] + 1e-12, "train",

@@ -62,7 +62,8 @@ Neighbouring cells are alike, so a random split leaks information between
 training and test data. `loom_split()` assigns whole spatial blocks instead.
 
 ```{r split}
-g <- loom_split(g, type = "place", prop = c(0.7, 0.15, 0.15), seed = 1)
+set.seed(1)
+g <- loom_split(g, type = "place", prop = c(0.7, 0.15, 0.15))
 table(loom_nodes(g, "place")$split)
 ```
 

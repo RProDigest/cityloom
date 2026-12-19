@@ -33,11 +33,11 @@ test_that("features, splits and tensors are well formed", {
   expect_true(all(p$compactness > 0 & p$compactness <= 1))
   expect_true(all(p$elongation > 0 & p$elongation <= 1))
   expect_true(all(loom_nodes(g, "movement")$straightness <= 1 + 1e-9))
-  set.seed(5); a <- runif(1); set.seed(5)
-  s <- loom_split(g, "place", seed = 1)
-  expect_equal(a, runif(1))
+  set.seed(1)
+  s <- loom_split(g, "place")
   expect_setequal(unique(loom_nodes(s, "place")$split), c("train", "val", "test"))
-  s2 <- loom_split(g, "place", seed = 1)
+  set.seed(1)
+  s2 <- loom_split(g, "place")
   expect_identical(loom_nodes(s, "place")$split, loom_nodes(s2, "place")$split)
   tt <- loom_tensors(s)
   expect_output(print(tt), "PyTorch")
@@ -54,7 +54,7 @@ test_that("features, splits and tensors are well formed", {
 })
 
 test_that("write_heterodata writes valid npy files", {
-  g <- loom_split(loom_featurise(graph_contiguity(loomtown$zones, type = "zone")), seed = 1)
+  g <- loom_split(loom_featurise(graph_contiguity(loomtown$zones, type = "zone")))
   out <- write_heterodata(g, file.path(tempdir(), "lt_pyg"))
   f <- list.files(out)
   expect_true(all(c("metadata.json", "load_heterodata.py", "x_zone.npy",

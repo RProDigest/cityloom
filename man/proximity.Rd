@@ -80,7 +80,6 @@ graph_waxman(
   x,
   beta,
   r0,
-  seed = NULL,
   metric = c("euclidean", "manhattan", "network"),
   network = NULL,
   type = "node",
@@ -115,9 +114,6 @@ returning a heterogeneous directed graph.}
 \item{radius}{Distance threshold.}
 
 \item{r0}{Distance-decay range for `graph_waxman()`.}
-
-\item{seed}{Optional integer seed for `graph_waxman()`; the global random
-state is restored afterwards.}
 }
 \value{
 A `loom`. Edges carry `weight` (distance); `graph_knn()` also adds
@@ -138,7 +134,7 @@ lines are represented by a point on their surface.
 * `graph_emst()` gives the Euclidean minimum spanning tree.
 * `graph_radius()` links all pairs within `radius` (a Gilbert disc graph).
 * `graph_waxman()` links pairs at random with probability
-  `beta * exp(-d / r0)`.
+  `beta * exp(-d / r0)`; call [set.seed()] first for a reproducible graph.
 
 Topology is always found in the plane. The `metric` sets the edge
 `weight`: straight-line (`"euclidean"`), city-block (`"manhattan"`) or
@@ -150,7 +146,8 @@ g <- graph_knn(loomtown$pois, k = 4)
 g
 graph_gabriel(loomtown$pois)
 graph_beta_skeleton(loomtown$pois, beta = 1.5)
-graph_waxman(loomtown$pois, beta = 0.6, r0 = 150, seed = 1)
+set.seed(1)
+graph_waxman(loomtown$pois, beta = 0.6, r0 = 150)
 graph_knn(loomtown$pois, k = 1, target = loomtown$stops,
           type = "poi", target_type = "stop")
 }

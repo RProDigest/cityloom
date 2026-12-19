@@ -78,7 +78,8 @@ read_gtfs <- function(path, files = c("agency", "stops", "routes", "trips",
 #'
 #' Summarises scheduled services between consecutive stops into a weighted
 #' graph: mean in-vehicle travel time, number of trips, mean headway and
-#' the routes that serve each link. Services can be limited to one day and a
+#' the routes that serve each link. Frequency-based trips in
+#' `frequencies.txt` are expanded into one departure per headway. Services can be limited to one day and a
 #' time window, which gives peak or off-peak networks.
 #'
 #' @param feed A feed from [read_gtfs()], or a path to one.
@@ -132,16 +133,19 @@ graph_gtfs <- function(feed, date = NULL, start = "00:00:00",
   t1 <- .gtfs_seconds(end)
   if (n < 2L) {
     links <- data.frame(from = character(), to = character(),
-                        trip_id = character(), tt = numeric(), dep = numeric())
+                        trip_id = character(), tt = numeric(), dep = numeric(),
+                        base_trip = character())
   } else {
     same <- st$trip_id[-1] == st$trip_id[-n]
     links <- data.frame(from = st$stop_id[-n][same], to = st$stop_id[-1][same],
                         trip_id = st$trip_id[-n][same],
                         tt = (st$arr[-1] - st$dep[-n])[same],
                         dep = st$dep[-n][same], stringsAsFactors = FALSE)
+    links$base_trip <- links$trip_id
+    links <- .expand_frequencies(links, st, feed$frequencies)
     links <- links[links$dep >= t0 & links$dep < t1, ]
   }
-  route_of <- trips$route_id[match(links$trip_id, trips$trip_id)]
+  route_of <- trips$route_id[match(links$base_trip, trips$trip_id)]
   key <- paste(links$from, links$to, sep = "\r")
   window_h <- (t1 - t0) / 3600
   if (nrow(links) > 0L) {
@@ -174,4 +178,33 @@ graph_gtfs <- function(feed, date = NULL, start = "00:00:00",
       sf::st_crs(sf_stops)))
   }
   loom(list(stop = sf_stops), list("stop|ride|stop" = e), directed = TRUE)
+}
+
+# Expand frequency-based trips (frequencies.txt) into one set of links per
+# departure, shifting the template trip's times to each start.
+.expand_frequencies <- function(links, st, freq) {
+  if (is.null(freq) || nrow(freq) == 0L || nrow(links) == 0L) return(links)
+  freq <- freq[freq$trip_id %in% links$trip_id, , drop = FALSE]
+  if (nrow(freq) == 0L) return(links)
+  first_dep <- tapply(st$dep, st$trip_id, min, na.rm = TRUE)
+  keep <- links[!links$trip_id %in% freq$trip_id, , drop = FALSE]
+  extra <- lapply(seq_len(nrow(freq)), function(k) {
+    tid <- freq$trip_id[k]
+    base <- links[links$trip_id == tid, , drop = FALSE]
+    s0 <- .gtfs_seconds(freq$start_time[k])
+    s1 <- .gtfs_seconds(freq$end_time[k])
+    hw <- suppressWarnings(as.numeric(freq$headway_secs[k]))
+    if (!is.finite(hw) || hw <= 0 || !is.finite(s0) || !is.finite(s1) ||
+        s1 <= s0) {
+      return(NULL)
+    }
+    starts <- seq(s0, s1 - 1, by = hw)
+    do.call(rbind, lapply(seq_along(starts), function(m) {
+      b <- base
+      b$dep <- b$dep - first_dep[[tid]] + starts[m]
+      b$trip_id <- paste0(tid, "#", m)
+      b
+    }))
+  })
+  rbind(keep, do.call(rbind, extra))
 }

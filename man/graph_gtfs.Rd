@@ -27,7 +27,8 @@ A directed `loom` with node type `"stop"` and relation
 \description{
 Summarises scheduled services between consecutive stops into a weighted
 graph: mean in-vehicle travel time, number of trips, mean headway and
-the routes that serve each link. Services can be limited to one day and a
+the routes that serve each link. Frequency-based trips in
+`frequencies.txt` are expanded into one departure per headway. Services can be limited to one day and a
 time window, which gives peak or off-peak networks.
 }
 \examples{

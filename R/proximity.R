@@ -15,7 +15,7 @@
 #' * `graph_emst()` gives the Euclidean minimum spanning tree.
 #' * `graph_radius()` links all pairs within `radius` (a Gilbert disc graph).
 #' * `graph_waxman()` links pairs at random with probability
-#'   `beta * exp(-d / r0)`.
+#'   `beta * exp(-d / r0)`; call [set.seed()] first for a reproducible graph.
 #'
 #' Topology is always found in the plane. The `metric` sets the edge
 #' `weight`: straight-line (`"euclidean"`), city-block (`"manhattan"`) or
@@ -28,8 +28,6 @@
 #' @param beta For `graph_beta_skeleton()`, the lune parameter (>= 1). For
 #'   `graph_waxman()`, the overall link probability (0 to 1].
 #' @param r0 Distance-decay range for `graph_waxman()`.
-#' @param seed Optional integer seed for `graph_waxman()`; the global random
-#'   state is restored afterwards.
 #' @param metric `"euclidean"`, `"manhattan"` or `"network"`.
 #' @param network Street segments, needed when `metric = "network"`.
 #' @param target Optional second `sf` layer. When given, `graph_knn()` and
@@ -49,7 +47,8 @@
 #' g
 #' graph_gabriel(loomtown$pois)
 #' graph_beta_skeleton(loomtown$pois, beta = 1.5)
-#' graph_waxman(loomtown$pois, beta = 0.6, r0 = 150, seed = 1)
+#' set.seed(1)
+#' graph_waxman(loomtown$pois, beta = 0.6, r0 = 150)
 #' graph_knn(loomtown$pois, k = 1, target = loomtown$stops,
 #'           type = "poi", target_type = "stop")
 NULL
@@ -303,7 +302,7 @@ graph_radius <- function(x, radius, metric = c("euclidean", "manhattan", "networ
 
 #' @rdname proximity
 #' @export
-graph_waxman <- function(x, beta, r0, seed = NULL,
+graph_waxman <- function(x, beta, r0,
                          metric = c("euclidean", "manhattan", "network"),
                          network = NULL, type = "node", id_col = NULL) {
   x <- .check_sf(x)
@@ -320,7 +319,7 @@ graph_waxman <- function(x, beta, r0, seed = NULL,
   ut <- which(upper.tri(dm), arr.ind = TRUE)
   d <- dm[ut]
   p <- beta * exp(-d / r0)
-  u <- .with_seed(seed, stats::runif(length(p)))
+  u <- stats::runif(length(p))
   keep <- u < p
   .homogeneous(x, ut[keep, 1], ut[keep, 2], d[keep], type, "waxman",
                extra = data.frame(probability = p[keep]), id_col = id_col)

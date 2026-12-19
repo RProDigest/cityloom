@@ -1,4 +1,4 @@
-# cityloom
+# cityloom <img src="man/figures/logo.png" align="right" height="139" alt="cityloom hex logo" />
 
 **Weave urban data into heterogeneous spatial graphs.**
 
@@ -42,7 +42,8 @@ g <- weave(g, poi = loomtown$pois) |>
                name = "street_link", edge_attr = "weight")
 
 # features, a spatially blocked split, and files PyTorch Geometric can load
-g <- loom_featurise(g) |> loom_split(type = "place", seed = 1)
+set.seed(1)
+g <- loom_featurise(g) |> loom_split(type = "place")
 write_heterodata(g, "loomtown_pyg")
 ```
 

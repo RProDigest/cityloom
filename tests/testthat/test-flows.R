@@ -40,3 +40,25 @@ test_that("GTFS feeds become travel summary graphs", {
   expect_true(isTRUE(sf::st_is_longlat(loom_nodes(all))))
   expect_error(read_gtfs(tempfile()), "does not exist")
 })
+
+test_that("frequency-based GTFS trips are expanded", {
+  d <- file.path(tempdir(), "freq_gtfs")
+  dir.create(d, showWarnings = FALSE)
+  w <- function(x, f) utils::write.csv(x, file.path(d, f), row.names = FALSE)
+  w(data.frame(stop_id = c("A", "B"), stop_name = c("A", "B"),
+               stop_lat = c(-26.2, -26.21), stop_lon = c(28.0, 28.01)), "stops.txt")
+  w(data.frame(route_id = "R1", route_type = 3), "routes.txt")
+  w(data.frame(route_id = "R1", service_id = "S", trip_id = "T1"), "trips.txt")
+  w(data.frame(trip_id = "T1", arrival_time = c("00:00:00", "00:05:00"),
+               departure_time = c("00:00:00", "00:05:00"), stop_id = c("A", "B"),
+               stop_sequence = 1:2), "stop_times.txt")
+  w(data.frame(trip_id = "T1", start_time = "07:00:00", end_time = "08:00:00",
+               headway_secs = 600), "frequencies.txt")
+  g <- graph_gtfs(read_gtfs(d), start = "07:00:00", end = "08:00:00")
+  e <- loom_edges(g)
+  expect_equal(e$n_trips, 6L)
+  expect_equal(e$headway, 600)
+  expect_equal(e$travel_time, 300)
+  expect_equal(e$routes, "R1")
+  unlink(d, recursive = TRUE)
+})
