@@ -42,7 +42,6 @@ Suggests:
     knitr,
     rmarkdown,
     spdep,
-    spelling,
     testthat (>= 3.0.0),
     tidygraph
 VignetteBuilder: knitr
