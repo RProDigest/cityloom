@@ -99,5 +99,7 @@ session. In R, download data with packages such as ‘osmdata’ or
 
 ## Licence
 
-MIT. The `loomtown` example data are synthetic and released under the
-same licence.
+GPL (\>= 3). See
+[`LICENSE.md`](https://rprodigest.github.io/cityloom/LICENSE.md). The
+`loomtown` example data are synthetic and released under the same
+licence.
