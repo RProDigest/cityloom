@@ -96,5 +96,5 @@ their `sf` output plugs straight into 'cityloom'.
 
 ## Licence
 
-MIT. The `loomtown` example data are synthetic and released under the same
-licence.
+GPL (>= 3). See [`LICENSE.md`](LICENSE.md). The `loomtown` example data are
+synthetic and released under the same licence.

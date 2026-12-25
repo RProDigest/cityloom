@@ -25,7 +25,7 @@ Description: Turns urban spatial data into graphs ready for network
     the beta-skeleton follows Kirkpatrick and Radke (1985)
     <doi:10.1016/B978-0-444-87806-9.50013-X>; local centrality follows
     Porta, Crucitti and Latora (2006) <doi:10.1068/b32045>.
-License: MIT + file LICENSE
+License: GPL (>= 3)
 Encoding: UTF-8
 Language: en-GB
 Depends: R (>= 4.1.0)
